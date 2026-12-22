@@ -30,6 +30,12 @@ button:disabled,input:disabled,textarea:disabled{opacity:.5}
 body.vk #form{padding-bottom:340px}
 @media(max-width:760px){body.pv #vk{display:none}}
 @media print{#vk{display:none!important}}
+.stp{position:absolute;z-index:4;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:move}
+.stp.sel{outline:2px dashed #5eead4;outline-offset:3px}
+#sp:not([hidden]){display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}
+#sp input{width:110px}
+#sp select{min-height:44px;font:inherit;background:#172b27;color:#f1f7f5;border:1px solid #2c4a43;border-radius:10px;padding:0 10px}
+@media print{.stp{outline:none!important}}
 @page{size:A4;margin:0}
 @media print{body{background:#fff}header,dialog,#form{display:none!important}main{display:block;padding:0}body #page{display:block!important;width:210mm;max-width:none;height:296mm;overflow:hidden}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
@@ -73,13 +79,13 @@ function seg(s,a,b){cx.globalCompositeOperation=s.e?'destination-out':'source-ov
 function redraw(){cx.clearRect(0,0,cv.width,cv.height);S.forEach(s=>s.p.forEach((p,i)=>seg(s,s.p[Math.max(i-1,0)],p)))}
 const keep=()=>LS('i_'+cur.id,JSON.stringify(S));
 function ipt(e){const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*cv.width/r.width),Math.round((e.clientY-r.top)*cv.height/r.height),e.pointerType==='pen'&&e.pressure?+(0.4+1.2*e.pressure).toFixed(1):1]}
-function mountInk(P){locked=LS('l_'+cur.id)==='1';cv=el('canvas',{id:'ink',width:1848,height:2616});cv.setAttribute('aria-label','Warstwa pisma odręcznego');P.append(cv);cx=cv.getContext('2d');
+function mountInk(P){locked=LS('l_'+cur.id)==='1';cv=el('canvas',{id:'ink',width:1848,height:2616});cv.setAttribute('aria-label','Warstwa pisma odręcznego');mountStamps(P);P.append(cv);cx=cv.getContext('2d');
 try{S=JSON.parse(LS('i_'+cur.id)||'[]')}catch(e){S=[]}redraw();const tg=e=>{if(ink.on&&!locked)e.preventDefault()};cv.addEventListener('touchstart',tg,{passive:false});cv.addEventListener('touchmove',tg,{passive:false});
 cv.onpointerdown=e=>{e.preventDefault();if(ink.pen&&e.pointerType==='touch'){pan=e.clientY;return}cv.setPointerCapture(e.pointerId);const p=ipt(e);drawing={c:ink.c,w:ink.w,e:ink.er,p:[p]};S.push(drawing);seg(drawing,p,p)};
 cv.onpointermove=e=>{if(pan!==null&&e.pointerType==='touch'){scrollBy(0,pan-e.clientY);pan=e.clientY;return}if(!drawing)return;const ev=e.getCoalescedEvents?e.getCoalescedEvents():[];(ev.length?ev:[e]).forEach(x=>{const p=ipt(x);seg(drawing,drawing.p[drawing.p.length-1],p);drawing.p.push(p)})};
 cv.onpointerup=cv.onpointercancel=()=>{pan=null;if(drawing){drawing=null;keep()}};
 if(locked)$('form').querySelectorAll('input,textarea,button').forEach(x=>x.disabled=true);sync()}
-function sync(){if(!cv)return;applyVk();const q=id=>$(id);
+function sync(){if(!cv)return;applyVk();document.querySelectorAll('.stp').forEach(m=>m.style.pointerEvents=ink.on||locked?'none':'auto');$('ip').querySelectorAll('input,select').forEach(x=>x.disabled=locked);const q=id=>$(id);
 q('k1').setAttribute('aria-pressed',ink.on);q('k2').textContent=ink.pen?'Tylko rysik':'Palec i rysik';q('k2').setAttribute('aria-pressed',ink.pen);q('k3').setAttribute('aria-pressed',ink.er);q('k4').textContent='Grubość: '+ink.w;
 q('lk').textContent=locked?'Odblokuj':'Zablokuj';q('lk').setAttribute('aria-pressed',locked);
 $('ip').querySelectorAll('button').forEach(b=>{if(b.dataset.c)b.style.outline=!ink.er&&ink.c===b.dataset.c?'3px solid #5eead4':'none';b.disabled=locked&&b.id!=='lk'});
@@ -93,7 +99,7 @@ mk('Grubość: 3',()=>{ink.w=ink.w===3?5:ink.w===5?8:3;sync()},'k4');
 mk('Cofnij',()=>{S.pop();redraw();keep()});
 mk('Wyczyść pismo',e=>{const b=e.target;if(b.dataset.ok){delete b.dataset.ok;b.textContent='Wyczyść pismo';S=[];redraw();keep()}else{b.dataset.ok=1;b.textContent='Kliknij ponownie';setTimeout(()=>{delete b.dataset.ok;b.textContent='Wyczyść pismo'},4000)}});
 mk('Zablokuj',()=>{LS('l_'+cur.id,locked?null:'1');show(cur)},'lk');
-function newForm(f){if(LS('l_'+f.id)==='1'){show(f);$('cur').textContent='Protokół '+f.n+' jest zablokowany. Odblokuj go, aby zacząć nowy.';return}['p_','i_','l_'].forEach(k=>LS(k+f.id,null));show(f)}
+function newForm(f){if(LS('l_'+f.id)==='1'){show(f);$('cur').textContent='Protokół '+f.n+' jest zablokowany. Odblokuj go, aby zacząć nowy.';return}['p_','i_','l_','s_'].forEach(k=>LS(k+f.id,null));show(f)}
 
 let vkOn=false,lastF=null,sh=false;
 const FQ='#form input:not([type=checkbox]),#form textarea';
@@ -112,5 +118,38 @@ function vkKey(k,label,fl){const b=el('button',{type:'button',textContent:label|
 b.onpointerdown=b.onmousedown=e=>e.preventDefault();
 b.onclick=()=>{if(k==='⇧'){sh=!sh;drawVk()}else vkType(k)};return b}
 drawVk();
+
+let ST=[],sel=-1,stP=null;const tf=s=>'rotate('+s.r+'deg) scale(1,'+(s.sy||100)/100+')';
+const fi=el('input',{type:'file',accept:'image/*',hidden:true});fi.setAttribute('capture','environment');document.body.append(fi);
+const keepS=()=>LS('s_'+cur.id,JSON.stringify(ST));
+function stampFrom(im){const k=Math.min(1,700/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),c=el('canvas',{width:w,height:h}),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+const id=x.getImageData(0,0,w,h),d=id.data,H=new Array(256).fill(0);
+for(let i=0;i<d.length;i+=4)H[Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2])]++;
+let n=0,bg=255;for(let v=0;v<256;v++){n+=H[v];if(n>=w*h*.85){bg=v;break}}
+let x0=w,y0=h,x1=-1,y1=-1;
+for(let i=0;i<d.length;i+=4){const l=.299*d[i]+.587*d[i+1]+.114*d[i+2];let a=Math.min(1,Math.max(0,(bg-30-l)/(bg*.35)));if(a<.12)a=0;
+if(a>0)for(let j=0;j<3;j++)d[i+j]=Math.max(0,Math.min(255,(d[i+j]-bg*(1-a))/a));
+d[i+3]=Math.round(a*255);if(a>.3){const p=i/4,px=p%w,py=(p-px)/w;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}}
+if(x1<0)return null;x.putImageData(id,0,0);
+const m=6,cx0=Math.max(0,x0-m),cy0=Math.max(0,y0-m),cw=Math.min(w,x1+m)-cx0,ch=Math.min(h,y1+m)-cy0,o=el('canvas',{width:cw,height:ch});o.getContext('2d').drawImage(c,cx0,cy0,cw,ch,0,0,cw,ch);return o.toDataURL('image/png')}
+fi.onchange=()=>{const f=fi.files[0];fi.value='';if(!f)return;const u=URL.createObjectURL(f),im=new Image;
+im.onload=()=>{URL.revokeObjectURL(u);const d=stampFrom(im);if(!d){$('cur').textContent='Nie znaleziono pieczątki na zdjęciu. Zrób zdjęcie na jasnym tle.';return}
+document.body.classList.add('pv');$('tog').textContent='Wróć do formularza';ST.push({d,x:40,y:45,w:20,r:0});sel=ST.length-1;drawStamps();keepS()};im.src=u};
+function sty(){if(!stP)return;[...stP.querySelectorAll('.stp')].forEach((m,i)=>m.classList.toggle('sel',i===sel));const s=ST[sel];$('sp').hidden=!s;if(s){$('r1').value=s.w;$('r3').value=s.sy||100;$('r2').value=s.r}}
+function drawStamps(){if(!stP)return;stP.querySelectorAll('.stp').forEach(x=>x.remove());
+ST.forEach((s,i)=>{const m=el('img',{src:s.d,className:'stp',draggable:false,alt:'Pieczątka'});Object.assign(m.style,{left:s.x+'%',top:s.y+'%',width:s.w+'%',transform:tf(s),pointerEvents:ink.on||locked?'none':'auto'});
+m.onpointerdown=e=>{if(locked||ink.on)return;e.preventDefault();sel=i;sty();m.setPointerCapture(e.pointerId);const r=stP.getBoundingClientRect(),o={x:e.clientX,y:e.clientY,a:s.x,b:s.y};
+m.onpointermove=v=>{s.x=o.a+(v.clientX-o.x)/r.width*100;s.y=o.b+(v.clientY-o.y)/r.height*100;m.style.left=s.x+'%';m.style.top=s.y+'%'};
+m.onpointerup=m.onpointercancel=()=>{m.onpointermove=m.onpointerup=m.onpointercancel=null;keepS()}};
+stP.insertBefore(m,cv&&cv.parentNode===stP?cv:null)});sty()}
+function mountStamps(P){stP=P;try{ST=JSON.parse(LS('s_'+cur.id)||'[]')}catch(e){ST=[]}sel=-1;fillFs();P.addEventListener('pointerdown',e=>{if(!e.target.classList.contains('stp')&&sel>=0){sel=-1;sty()}});drawStamps()}
+mk('Pieczątka z aparatu',()=>fi.click(),'k5');
+const sp=el('div',{id:'sp',hidden:true}),lb=t=>el('span',{textContent:t}),rg=(id,a,b,f)=>{const r=el('input',{type:'range',id,min:a,max:b,step:1});r.setAttribute('aria-label',{r1:'Szerokość pieczątki',r2:'Obrót pieczątki',r3:'Wysokość pieczątki'}[id]);r.oninput=()=>{const s=ST[sel];if(!s)return;f(s,+r.value);const m=stP.querySelectorAll('.stp')[sel];m.style.width=s.w+'%';m.style.transform=tf(s);keepS()};return r};
+sp.append(lb('Szerokość'),rg('r1',2,70,(s,v)=>s.w=v),lb('Wysokość'),rg('r3',10,200,(s,v)=>s.sy=v),lb('Obrót'),rg('r2',-180,180,(s,v)=>s.r=v));
+const dl=el('button',{type:'button',textContent:'Usuń pieczątkę',onclick:()=>{if(sel<0)return;ST.splice(sel,1);sel=-1;drawStamps();keepS()}});function fitStamp(i){const s=ST[sel];if(!s)return;const f=cur.f[i],m=stP.querySelectorAll('.stp')[sel],a=m.naturalHeight/m.naturalWidth||1,mg=4,sw=Math.min(f[2]-2*mg,(f[3]-2*mg)/a);
+Object.assign(s,{w:+(sw/9.24).toFixed(2),sy:100,r:0,x:+((f[0]+f[2]/2-sw/2)/9.24).toFixed(2),y:+((f[1]+f[3]/2-sw*a/2)/13.08).toFixed(2)});drawStamps();keepS()}
+function fillFs(){fs.replaceChildren(el('option',{value:'',textContent:'Dopasuj do pola…'}));cur.f.forEach((f,i)=>{if(f[4]==='s')fs.append(el('option',{value:i,textContent:cur.l[i].split('/').pop()}))})}
+const fs=el('select',{id:'fs'});fs.setAttribute('aria-label','Dopasuj pieczątkę do pola');fs.onchange=()=>{if(fs.value!=='')fitStamp(+fs.value);fs.value=''};sp.append(dl,fs);
+$('ip').insertBefore($('k5'),$('lk'));$('ip').insertBefore(sp,$('lk'));
 show(F[0]);
 </script></html>
